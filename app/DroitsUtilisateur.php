@@ -2,31 +2,31 @@
 
 namespace App;
 
-use Exception;
 use App\Config;
 use App\Cas;
-use App\NoEtabToDisplayException;
+use App\Exception\LdapException;
+use App\Exception\NoEtabToDisplayException;
 
 class DroitsUtilisateur {
     /** @var LDAP\Connection|false */
     private $ldap = null;
 
-    private const ATTR_A_RECUP_USER = ["ismemberof", "escouai"];
-    private const ATTR_A_RECUP_STRUCT = ["entstructuresiren"];
+    private const array ATTR_A_RECUP_USER = ["ismemberof", "escouai"];
+    private const array ATTR_A_RECUP_STRUCT = ["entstructuresiren"];
 
     /** @var string Pour être admin lycée, il faut faire partie de ce groupe */
-    private const GRP_ADMIN_LYCEE = 'esco:admin:Indicateurs:central';
+    private const string GRP_ADMIN_LYCEE = 'esco:admin:Indicateurs:central';
     /** @var string Pour être admin des collèges d'un département, il faut faire partie de ce groupe */
-    private const GRP_ADMIN_COLLEGE = 'clg%DEP%:admin:Indicateurs:central';
+    private const string GRP_ADMIN_COLLEGE = 'clg%DEP%:admin:Indicateurs:central';
     /** @var string Pour être admin cfa agricole, il faut faire partie de ce groupe */
-    private const GRP_ADMIN_CFA_AGRI = 'agri:admin:Indicateurs:central';
+    private const string GRP_ADMIN_CFA_AGRI = 'agri:admin:Indicateurs:central';
     /** @var string Pour être admin cfa, il faut faire partie de ce groupe */
-    private const GRP_ADMIN_CFA = 'cfa:admin:Indicateurs:central';
+    private const string GRP_ADMIN_CFA = 'cfa:admin:Indicateurs:central';
     /** @var string Pour être admin ef2s, il faut faire partie de ce groupe */
-    private const GRP_ADMIN_EF2S = 'ef2s:admin:Indicateurs:central';
+    private const string GRP_ADMIN_EF2S = 'ef2s:admin:Indicateurs:central';
 
     /** @var string Le champ de l'uai */
-    private const UAI = 'escouai';
+    private const string UAI = 'escouai';
 
     /** @var array */
     private $tabSiren = [];
@@ -43,7 +43,7 @@ class DroitsUtilisateur {
             $this->ldap = ldap_connect("{$ldapConf['protocole']}://{$ldapConf['host']}:{$ldapConf['port']}");
     
             if ($this->ldap === false) {
-                throw new Exception("Unable to connect to ldap.");
+                throw new LdapException("Unable to connect to ldap.");
             }
     
             ldap_set_option($this->ldap, LDAP_OPT_PROTOCOL_VERSION, 3);
@@ -91,7 +91,7 @@ class DroitsUtilisateur {
         }
 
         if ($userInfos === false) {
-            throw new Exception("Utilisateur \"{$uid}\" introuvable dans le ldap");
+            throw new LdapException("Utilisateur \"{$uid}\" introuvable dans le ldap");
         }
 
         $nbGroupes = $userInfos[0]['ismemberof']['count'];
@@ -139,7 +139,7 @@ class DroitsUtilisateur {
             $countUai = $userInfos[0][self::UAI]['count'];
 
             if ($countUai === 0) {
-                throw new Exception("Impossible de récupérer les uai liés à l'utilisateur");
+                throw new LdapException("Impossible de récupérer les uai liés à l'utilisateur");
             }
 
             for ($i = 0; $i < $countUai; $i++) {
@@ -148,13 +148,13 @@ class DroitsUtilisateur {
         }
 
         // On joue la requête avec le filtre et on ajoute tous les siren
-        if (count($filters) > 0) {
-            $filter = "(&(objectclass=ENTEtablissement)(|".implode($filters)."))";
+        if (!empty($filters)) {
+            $filter = "(&(objectclass=ENTEtablissement)(|".implode('', $filters)."))";
             $sr = ldap_search($this->ldap, $dn, $filter, self::ATTR_A_RECUP_STRUCT);
             $etabs = ldap_get_entries($this->ldap, $sr);
 
             if ($etabs === false) {
-                throw new Exception("Impossible de trouver le ou les établissements dans le ldap avec le filtre ${$filter}");
+                throw new LdapException("Impossible de trouver le ou les établissements dans le ldap avec le filtre {$filter}");
             }
 
             foreach ($etabs as $key => $etab) {
@@ -168,7 +168,7 @@ class DroitsUtilisateur {
             }
         }
 
-        if (count($this->tabSiren) === 0) {
+        if (empty($this->tabSiren)) {
             throw new NoEtabToDisplayException("L'utilisateur {$uid} ne peut voir aucun établissement : {$filter}");
         }
     }
