@@ -3,6 +3,7 @@
 use App\Config;
 use App\DB;
 use App\DroitsUtilisateur;
+use App\Exception\EtablissementNotFoundException;
 
 /**
  * Retourne les données du tableau a afficher
@@ -125,7 +126,7 @@ function get_etablissement_id_by_siren(int $mois, string $siren): int {
         return intval($row['id']);
     }
 
-    throw new Exception("Impossible de trouver l'établissement ayant pour siren {$siren} lors du mois ayant l'id {$mois}.");
+    throw new EtablissementNotFoundException("Impossible de trouver l'établissement ayant pour siren {$siren} lors du mois ayant l'id {$mois}.");
 }
 
 /**
@@ -267,7 +268,7 @@ function getStats(
  *
  * @return array<string> La liste des mois
  */
-function getListMois(string $siren = null): array {
+function getListMois(?string $siren = null): array {
     $pdo = DB::getPdo();
     $sql = "";
 
@@ -308,9 +309,7 @@ function getDepartements(DroitsUtilisateur $droitsUtilisateur, int $mois): array
      *
      * @return int Le département résultat
      */
-    $func = function(array $arr): int {
-        return intval($arr['departement']);
-    };
+    $func = (fn(array $arr): int => intval($arr['departement']));
     
     $res = generateWhereInFilters($droitsUtilisateur, $mois);
     
@@ -434,23 +433,23 @@ function getEtablissements(DroitsUtilisateur $droitsUtilisateur, int $mois, arra
  *
  * @return array<id, string> Un tableau d'établissements
  */
-function generateWhereInFilters(DroitsUtilisateur $droitsUtilisateur, int $mois, array $departements = null, array $etabTypes = null, array $etabTypes2 = null): array {
+function generateWhereInFilters(DroitsUtilisateur $droitsUtilisateur, int $mois, ?array $departements = null, ?array $etabTypes = null, ?array $etabTypes2 = null): array {
     $where = "se.id_mois = :id_mois";
     $args = ['id_mois' => $mois];
 
-    if ($departements !== null && count($departements) !== 0) {
+    if (!empty($departements)) {
         $res = DB::generateInClauseAndArgs("e.departement", $departements, "dep");
         $where .= " AND ".$res[0];
         $args = array_merge($args, $res[1]);
     }
 
-    if ($etabTypes !== null && count($etabTypes) !== 0) {
+    if (!empty($etabTypes)) {
         $res = DB::generateInClauseAndArgs("e.id_type", $etabTypes, "et1");
         $where .= " AND ".$res[0];
         $args = array_merge($args, $res[1]);
     }
 
-    if ($etabTypes2 !== null && count($etabTypes2) !== 0) {
+    if (!empty($etabTypes2)) {
         $res = DB::generateInClauseAndArgs("e.id_type2", $etabTypes2, "et2");
         $where .= " AND ".$res[0];
         $args = array_merge($args, $res[1]);

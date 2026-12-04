@@ -13,9 +13,7 @@ class Config {
      * La méthode statique qui permet d'instancier ou de récupérer l'instance unique
      **/
     public static function getInstance() {
-        if (is_null(self::$_instance)) {
-            self::$_instance = new Config();
-        }
+        self::$_instance ??= new Config();
 
         return self::$_instance;
     }
@@ -35,7 +33,7 @@ class Config {
      *
      *  @return mixed
      **/
-    public function get(string $key1, string $key2 = null) {
+    public function get(string $key1, ?string $key2 = null) {
         if (!isset($this->settings[$key1])) {
             return null;
         }
