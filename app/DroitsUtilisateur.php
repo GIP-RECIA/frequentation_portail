@@ -146,6 +146,9 @@ class DroitsUtilisateur implements DroitsUtilisateurInterface {
                     $filters[] = "(entstructuretypestruct=EF2S)";
                     $filters[] = "(entstructuretypestruct=UNIV)";
                     break;
+                default:
+                    // Groupe non lié à un rôle admin, rien à faire
+                    break;
             }
 
             // Enregistre si l'utilisateur est admin pour les collèges d'un département
