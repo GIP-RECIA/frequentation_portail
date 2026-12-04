@@ -191,7 +191,7 @@ function getStats(
     if ($serviceView) {
         $select1 = "'' as uai,";
         $from = "FROM stats_services as s";
-        $join = 
+        $join =
             "INNER JOIN services as e ON e.id = s.id_service
             INNER JOIN etablissements as etab ON etab.id = s.id_etablissement";
         $alias = "etab";

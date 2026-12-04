@@ -12,7 +12,7 @@ use App\Exception\CasException;
  */
 class Cas implements CasClientInterface {
     private $config = null;
-    private static $_instance; // L'attribut qui stockera l'instance unique
+    private static $instance; // L'attribut qui stockera l'instance unique
 
     /**
      * La méthode statique qui permet d'instancier ou de récupérer l'instance unique
@@ -20,9 +20,9 @@ class Cas implements CasClientInterface {
      * @return Cas L'instance Cas
      **/
     public static function getInstance(): Cas {
-        self::$_instance ??= new Cas();
+        self::$instance ??= new Cas();
 
-        return self::$_instance;
+        return self::$instance;
     }
 
     /**

@@ -9,22 +9,22 @@ use App\Contract\ConfigInterface;
  */
 class Config implements ConfigInterface {
     private $settings = [];
-    private static $_instance; // L'attribut qui stockera l'instance unique
+    private static $instance; // L'attribut qui stockera l'instance unique
 
     /**
      * La méthode statique qui permet d'instancier ou de récupérer l'instance unique
      **/
     public static function getInstance() {
-        self::$_instance ??= new Config();
+        self::$instance ??= new Config();
 
-        return self::$_instance;
+        return self::$instance;
     }
 
     /**
      * Le constructeur avec sa logique est privé pour empêcher l'instanciation en dehors de la classe
      **/
     private function __construct() {
-        $this->settings = require('./include/config.php');
+        $this->settings = require_once('./include/config.php');
     }
 
     /**

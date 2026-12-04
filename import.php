@@ -3,8 +3,8 @@
 use App\Config;
 use App\Exception\InvalidImportPathException;
 
-require 'vendor/autoload.php';
-require 'include/import-functions.php';
+require_once 'vendor/autoload.php';
+require_once 'include/import-functions.php';
 
 function main(): void {
     try {

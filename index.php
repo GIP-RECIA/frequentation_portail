@@ -1,7 +1,7 @@
 <?php
 
-require 'vendor/autoload.php';
-require 'include/web-functions.php';
+require_once 'vendor/autoload.php';
+require_once 'include/web-functions.php';
 
 use App\Cas;
 use App\SessionCachedDroitsUtilisateur;
