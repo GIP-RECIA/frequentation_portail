@@ -27,6 +27,39 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
     $reverseArrTypes = array_flip($arrTypes);
     $reverseArrTypes2 = array_flip($arrTypes2);
 
+    $arrMois = resolveArrMois($folder);
+    $idMois = cleanupAndInsertMois($pdo, $arrMois);
+
+    $xml1 = simplexml_load_file($folder . '/liste_etablissements.xml');
+    $etabs1 = $xml1->xpath('/Etablissements/Etablissement');
+    $xml2 = simplexml_load_file($folder . '/etablissements_etat_lieux.xml'); // Le nombre d'utilisateurs potentiel
+    $etabs2 = $xml2->xpath('/Etablissements/Etablissement');
+
+    $arrEtabs = buildEtabsFromListeEtablissements($pdo, $etabs1, $arrTypes, $reverseArrTypes);
+    $arrEtabs = mergeEtatLieuxStats($pdo, $etabs2, $arrEtabs, $arrTypes2, $reverseArrTypes2);
+    [$arrEtabs, $etabsToInsert] = resolveOrQueueEtabIds($pdo, $arrEtabs);
+
+    $reqInsertEtab = $pdo->prepare("INSERT INTO etablissements (nom, departement, siren, uai, id_type, id_type2) VALUES (:name, :departement, :siren, :uai, :id_type, :id_type2)");
+    $arrEtabs = insertMissingEtabs($pdo, $etabsToInsert, $arrEtabs, $env, $reqInsertEtab);
+
+    [$reqInsertService, $reqInsertStatsEtab] = prepareStatsInsertStatements($pdo);
+
+    foreach ($arrEtabs as $etab) {
+        if (file_exists("{$folder}/mois_{$etab['siren']}.xml")) {
+            if ($verbose) {
+                vlog("Etablissement {$etab['name']}");
+            }
+            importDataEtab($arrIdServiceFromName, $etab, "{$folder}/mois_{$etab['siren']}.xml", $idMois, $reqInsertService, $reqInsertStatsEtab);
+        }
+    }
+}
+
+/**
+ * Extrait et valide l'année/le mois à partir du chemin du dossier d'import
+ *
+ * @return array{mois: int, annee: int}
+ */
+function resolveArrMois(string $folder): array {
     $ex = explode("/", $folder);
     $length = (count($ex));
 
@@ -46,11 +79,16 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
         throw new InvalidImportDataException("Erreur sur le mois récupéré ($mois)");
     }
 
-    $arrMois = ['mois' => intval($mois), 'annee' => intval($annee)];
-    $xml1 = simplexml_load_file($folder . '/liste_etablissements.xml');
-    $etabs1 = $xml1->xpath('/Etablissements/Etablissement');
-    $xml2 = simplexml_load_file($folder . '/etablissements_etat_lieux.xml'); // Le nombre d'utilisateurs potentiel
-    $etabs2 = $xml2->xpath('/Etablissements/Etablissement');
+    return ['mois' => intval($mois), 'annee' => intval($annee)];
+}
+
+/**
+ * Efface le mois (en cascade sur stats_etabs/stats_services), nettoie les
+ * établissements/services/types/types2 orphelins, puis réinsère le couple mois/année
+ *
+ * @return int L'identifiant du mois inséré
+ */
+function cleanupAndInsertMois(PDO $pdo, array $arrMois): int {
     // Effacement en cascade du mois, des stats_etabs du mois et des stats_services du mois
     $req = $pdo->prepare("DELETE FROM mois WHERE annee = :annee and mois = :mois");
     $req->execute($arrMois);
@@ -71,13 +109,22 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
     // Insertion du couple mois année
     $req = $pdo->prepare("INSERT INTO mois (mois, annee) VALUES (:mois, :annee)");
     $req->execute($arrMois);
-    $idMois = intval($pdo->lastInsertId());
-    $arrEtabs = [];
-    $reqGetEtab = $pdo->prepare("SELECT id, uai, id_type2 FROM etablissements WHERE nom = :name AND departement = :departement AND id_type = :id_type AND id_type2 = :id_type2 AND siren = :siren");
-    $reqInsertEtab = $pdo->prepare("INSERT INTO etablissements (nom, departement, siren, uai, id_type, id_type2) VALUES (:name, :departement, :siren, :uai, :id_type, :id_type2)");
-    $etabsToInsert = [];
 
-    // Première boucle pour gérer les informations des établissements
+    return intval($pdo->lastInsertId());
+}
+
+/**
+ * Première boucle pour gérer les informations des établissements, à partir de
+ * liste_etablissements.xml
+ *
+ * @param array $arrTypes        Modifié par référence si un nouveau type est créé
+ * @param array $reverseArrTypes Modifié par référence si un nouveau type est créé
+ *
+ * @return array Le tableau des établissements, indexé par siren
+ */
+function buildEtabsFromListeEtablissements(PDO $pdo, array $etabs1, array &$arrTypes, array &$reverseArrTypes): array {
+    $arrEtabs = [];
+
     foreach ($etabs1 as $etabXml) {
         $etab = [];
         foreach ($etabXml->attributes() as $k => $v) {
@@ -98,7 +145,19 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
         $arrEtabs[$etab['siren']] = $etab;
     }
 
-    // seconde boucle qui permet d'ajouter les stats du nombre de comptes pendant le mois aux établissements
+    return $arrEtabs;
+}
+
+/**
+ * Seconde boucle qui ajoute les stats du nombre de comptes pendant le mois aux
+ * établissements, à partir de etablissements_etat_lieux.xml
+ *
+ * @param array $arrTypes2        Modifié par référence si un nouveau type2 est créé
+ * @param array $reverseArrTypes2 Modifié par référence si un nouveau type2 est créé
+ *
+ * @return array Le tableau des établissements mis à jour
+ */
+function mergeEtatLieuxStats(PDO $pdo, array $etabs2, array $arrEtabs, array &$arrTypes2, array &$reverseArrTypes2): array {
     foreach ($etabs2 as $etab) {
         $etabAttr = [];
         foreach ($etab->attributes() as $k => $v) {
@@ -109,11 +168,11 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
             vlog("WARNING : Établissement ignoré car absent du fichier liste_etablissements.xml : {$etab['siren']} - {$etab['name']}");
         } else {
             $users = [];
-    
+
             foreach ($etab->ProfilsGlobaux->ProfilGlobal as $profil) {
                 $users[(string)$profil['name']] = $profil;
             }
-            
+
             $arrEtabs[$etabAttr['siren']]['users'] = $users;
 
             // Si ce type n'existe pas, on le créé
@@ -129,18 +188,31 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
         }
     }
 
+    return $arrEtabs;
+}
+
+/**
+ * Pour chaque établissement déjà fusionné, retrouve son id s'il existe déjà en
+ * base, ou le met en file pour insertion sinon. Écarte les établissements
+ * absents de etablissements_etat_lieux.xml (pas de clé 'users')
+ *
+ * @return array{0: array, 1: array<string>} Le tableau des établissements mis à jour, et la liste des siren à insérer
+ */
+function resolveOrQueueEtabIds(PDO $pdo, array $arrEtabs): array {
+    $reqGetEtab = $pdo->prepare("SELECT id, uai, id_type2 FROM etablissements WHERE nom = :name AND departement = :departement AND id_type = :id_type AND id_type2 = :id_type2 AND siren = :siren");
+    $etabsToInsert = [];
+
     foreach ($arrEtabs as $key => $etabFromArr) {
         if (!array_key_exists('users', $etabFromArr)) {
             vlog("WARNING : Établissement ignoré car absent du fichier etablissements_etat_lieux.xml : {$etabFromArr['siren']} - {$etabFromArr['name']}");
             unset($arrEtabs[$key]);
         } else {
-            $id = null;
             $reqGetEtab->execute(array_intersect_key($etabFromArr, ['name' => null, 'departement' => null, 'siren' => null, 'id_type' => null, 'id_type2' => null]));
-    
+
             // Si l'établissement existe déjà, on récupère son id, sinon on note qu'il faut l'insèrer
             if ($row = $reqGetEtab->fetch(PDO::FETCH_ASSOC)) {
                 $etab = array_merge($etabFromArr, $row);
-    
+
                 if($etab['id'] === null) {
                     throw new EtablissementNotFoundException("Erreur impossible de récupérer l'établissement ayant le siren {$etab['siren']}");
                 }
@@ -152,42 +224,61 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
         }
     }
 
-    // Si il y'a des etabs a insérer, on récupère leurs uai pour les insérer
-    if (sizeof($etabsToInsert) > 0) {
+    return [$arrEtabs, $etabsToInsert];
+}
+
+/**
+ * Récupère les uai des établissements à insérer puis les insère
+ *
+ * @param array<string> $etabsToInsert Les siren des établissements à insérer
+ *
+ * @return array Le tableau des établissements mis à jour
+ */
+function insertMissingEtabs(PDO $pdo, array $etabsToInsert, array $arrEtabs, ?string $env, PDOStatement $reqInsertEtab): array {
+    if (sizeof($etabsToInsert) === 0) {
+        return $arrEtabs;
+    }
+
+    if ($env !== 'dev') {
+        $url = "https://ent.recia.fr/paramuseretab/rest/v2/structures/structs/?ids=".implode(',', $etabsToInsert);
+        $json = file_get_contents($url);
+        $json_data = json_decode($json, true);
+    }
+
+    foreach ($etabsToInsert as $siren) {
+        $uai = null;
+
         if ($env !== 'dev') {
-            $url = "https://ent.recia.fr/paramuseretab/rest/v2/structures/structs/?ids=".implode(',', $etabsToInsert);
-            $json = file_get_contents($url);
-            $json_data = json_decode($json, true);
+            if (array_key_exists($siren, $json_data)) {
+                $uai = $json_data[$siren]['code'];
+            }
+        } else {
+            $uai = substr($siren, 0, 8);
         }
 
-        foreach ($etabsToInsert as $siren) {
-            $uai = null;
+        if ($uai === null || $uai === ''){
+            vlog("WARNING : Établissement uai non trouvé : {$siren} - {$arrEtabs[$siren]['name']}");
+        }
 
-            if ($env !== 'dev') {
-                if (array_key_exists($siren, $json_data)) {
-                    $uai = $json_data[$siren]['code'];
-                }
-            } else {
-                $uai = substr($siren, 0, 8);
-            }
+        $arrEtabs[$siren]['uai'] = $uai;
+        $etab = array_intersect_key($arrEtabs[$siren], ['name' => null, 'departement' => null, 'siren' => null, 'id_type' => null, 'id_type2' => null, 'uai' => null]);
+        $reqInsertEtab->execute($etab);
+        $arrEtabs[$siren]['id'] = $pdo->lastInsertId();
 
-            if ($uai === null || $uai === ''){
-                vlog("WARNING : Établissement uai non trouvé : {$siren} - {$arrEtabs[$siren]['name']}");
-            }
-            
-            $arrEtabs[$siren]['uai'] = $uai;
-            //print_r($siren);
-            $etab = array_intersect_key($arrEtabs[$siren], ['name' => null, 'departement' => null, 'siren' => null, 'id_type' => null, 'id_type2' => null, 'uai' => null]);
-            //print_r($etab);
-            $reqInsertEtab->execute($etab);
-            $arrEtabs[$siren]['id'] = $pdo->lastInsertId();
-
-            if($arrEtabs[$siren]['id'] === null) {
-                throw new EtablissementNotFoundException("Erreur impossible de récupérer l'établissement ayant le siren {$etab['siren']}");
-            }
+        if($arrEtabs[$siren]['id'] === null) {
+            throw new EtablissementNotFoundException("Erreur impossible de récupérer l'établissement ayant le siren {$etab['siren']}");
         }
     }
 
+    return $arrEtabs;
+}
+
+/**
+ * Prépare les requêtes d'insertion des stats mensuelles par service et par établissement
+ *
+ * @return array{0: PDOStatement, 1: PDOStatement}
+ */
+function prepareStatsInsertStatements(PDO $pdo): array {
     $sql = "INSERT INTO stats_services (
         id_mois, id_etablissement, id_service,
         parent__au_plus_quatre_fois, parent__au_moins_cinq_fois, parent__total_sessions, parent__differents_users,
@@ -244,20 +335,13 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?
     )";
-    $reqInsertEtab = $pdo->prepare($sql);
+    $reqInsertStatsEtab = $pdo->prepare($sql);
 
-    if ($reqInsertEtab === false) {
+    if ($reqInsertStatsEtab === false) {
         throw new QueryPreparationException("Erreur lors de la préparation de la requête sur l'établissement");
     }
 
-    foreach ($arrEtabs as $etab) {
-        if (file_exists("{$folder}/mois_{$etab['siren']}.xml")) {
-            if ($verbose) {
-                vlog("Etablissement {$etab['name']}");
-            }
-            importDataEtab($arrIdServiceFromName, $etab, "{$folder}/mois_{$etab['siren']}.xml", $idMois, $reqInsertService, $reqInsertEtab);
-        }
-    }
+    return [$reqInsertService, $reqInsertStatsEtab];
 }
 
 /**
