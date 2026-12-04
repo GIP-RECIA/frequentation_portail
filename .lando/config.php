@@ -17,6 +17,7 @@ return [
         'port' => 443,
         'context' => "cas",
         'certificat' => "",
+        'service_base_url' => "",
     ],
     // Annuaire de test ../docker-openldap-test (réseau docker recia-local)
     'ldap' => [
