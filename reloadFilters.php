@@ -4,6 +4,7 @@ require_once 'vendor/autoload.php';
 require_once 'include/web-functions.php';
 
 use App\Cas;
+use App\EtabFilters;
 use App\SessionCachedDroitsUtilisateur;
 use App\Exception\InvalidRequestException;
 
@@ -45,16 +46,20 @@ function main(): void {
         $pos = intval($pos);
         $res = [];
         $droitsUtilisateur = SessionCachedDroitsUtilisateur::createDefault();
+        $etabFilters = new EtabFilters($departement, $etabType, $etabType2);
 
         switch ($pos) {
             case 1:
                 $res['departements'] = getDepartements($droitsUtilisateur, $mois);
             case 2:
-                $res['types'] = getTypesEtablissements($droitsUtilisateur, $mois, $departement);
+                $res['types'] = getTypesEtablissements($droitsUtilisateur, $mois, $etabFilters->departement);
             case 3:
-                $res['types2'] = getTypes2Etablissements($droitsUtilisateur, $mois, $departement, $etabType);
+                $res['types2'] = getTypes2Etablissements($droitsUtilisateur, $mois, $etabFilters->departement, $etabFilters->etabType);
             case 4:
-                $res['etabs'] = getEtablissements($droitsUtilisateur, $mois, $departement, $etabType, $etabType2);
+                $res['etabs'] = getEtablissements($droitsUtilisateur, $mois, $etabFilters);
+                break;
+            default:
+                throw new InvalidRequestException('donnée de position invalide');
         }
 
         header('Content-type: application/json');

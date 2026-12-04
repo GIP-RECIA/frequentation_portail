@@ -84,4 +84,35 @@ class DB {
     
         return [$res.")", $args];
     }
+
+    /**
+     * Génère les clauses IN pour un EtabFilters (departement/type/type2), sur
+     * un préfixe de colonne donné (ex: "e" ou "%alias%")
+     *
+     * @return array{0: array<string>, 1: array} Les fragments de clause WHERE (sans "AND"), et leurs arguments
+     */
+    public static function generateEtabFiltersClauses(?EtabFilters $etabFilters, string $columnPrefix): array {
+        $where = [];
+        $args = [];
+
+        if ($etabFilters?->hasDepartement()) {
+            $res = self::generateInClauseAndArgs("{$columnPrefix}.departement", $etabFilters->departement, "dep");
+            $where[] = $res[0];
+            $args = array_merge($args, $res[1]);
+        }
+
+        if ($etabFilters?->hasEtabType()) {
+            $res = self::generateInClauseAndArgs("{$columnPrefix}.id_type", $etabFilters->etabType, "et1");
+            $where[] = $res[0];
+            $args = array_merge($args, $res[1]);
+        }
+
+        if ($etabFilters?->hasEtabType2()) {
+            $res = self::generateInClauseAndArgs("{$columnPrefix}.id_type2", $etabFilters->etabType2, "et2");
+            $where[] = $res[0];
+            $args = array_merge($args, $res[1]);
+        }
+
+        return [$where, $args];
+    }
 }

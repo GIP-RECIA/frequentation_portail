@@ -4,6 +4,7 @@ require_once 'vendor/autoload.php';
 require_once 'include/web-functions.php';
 
 use App\Cas;
+use App\EtabFilters;
 use App\SessionCachedDroitsUtilisateur;
 use App\Exception\InvalidRequestException;
 
@@ -44,7 +45,8 @@ function main(): void {
         $mois = intval($mois);
         $serviceId = intval($serviceId);
         $droitsUtilisateur = SessionCachedDroitsUtilisateur::createDefault();
-        $templateDate = ['table' => getTopData($droitsUtilisateur, $serviceId, $mois, $departement, $etabType, $etabType2)];
+        $etabFilters = new EtabFilters($departement, $etabType, $etabType2);
+        $templateDate = ['table' => getTopData($droitsUtilisateur, $serviceId, $mois, $etabFilters)];
         echo renderTwig('top.html.twig', $templateDate);
     } catch (Exception $e) {
         showException($e);

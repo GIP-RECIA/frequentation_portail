@@ -3,6 +3,7 @@
 namespace App\Tests\Unit;
 
 use App\DroitsUtilisateur;
+use App\EtabFilters;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../../include/web-functions.php';
@@ -30,7 +31,7 @@ final class GenerateWhereInFiltersTest extends TestCase {
     public function testAddsDepartementClauseWhenProvided(): void {
         $droitsUtilisateur = $this->droitsUtilisateurWithSiren(['SIREN1']);
 
-        [$where, $args] = generateWhereInFilters($droitsUtilisateur, 5, [18, 28]);
+        [$where, $args] = generateWhereInFilters($droitsUtilisateur, 5, new EtabFilters(departement: [18, 28]));
 
         $this->assertSame(
             'se.id_mois = :id_mois AND e.departement IN (:dep0, :dep1) AND e.siren IN (:siren0)',
@@ -45,7 +46,15 @@ final class GenerateWhereInFiltersTest extends TestCase {
     public function testIgnoresEmptyOptionalFilters(): void {
         $droitsUtilisateur = $this->droitsUtilisateurWithSiren(['SIREN1']);
 
-        [$where] = generateWhereInFilters($droitsUtilisateur, 5, [], [], []);
+        [$where] = generateWhereInFilters($droitsUtilisateur, 5, new EtabFilters());
+
+        $this->assertSame('se.id_mois = :id_mois AND e.siren IN (:siren0)', $where);
+    }
+
+    public function testIgnoresOptionalFiltersWhenNoneGiven(): void {
+        $droitsUtilisateur = $this->droitsUtilisateurWithSiren(['SIREN1']);
+
+        [$where] = generateWhereInFilters($droitsUtilisateur, 5);
 
         $this->assertSame('se.id_mois = :id_mois AND e.siren IN (:siren0)', $where);
     }

@@ -3,6 +3,7 @@
 use App\Config;
 use App\DB;
 use App\Contract\DroitsUtilisateurInterface;
+use App\EtabFilters;
 use App\Exception\EtablissementNotFoundException;
 
 /**
@@ -12,20 +13,17 @@ use App\Exception\EtablissementNotFoundException;
  * @param int               $etabId            L'identifiant de l'établissement sélectionné ou -1
  * @param bool              $serviceView       Un booléen pour savoir si l'on attends la vue service ou l'autre
  * @param int               $mois              L'identifiant du mois sur lequel on souhaite filtrer
- * @param array<int>        $departement       Les départements sur lesquels on souhaite filtrer, [] pour tous
- * @param array<int>        $etabType          Les types d'établissement sur lesquels on souhaite filtrer, [] pour tous
- * @param array<int>        $etabType2         Les type2s d'établissement sur lesquels on souhaite filtrer, [] pour tous
+ * @param EtabFilters       $etabFilters       Les filtres sur lesquels on souhaite filtrer
  * @param bool              $showSimpleData    Permet de savoir si il faut afficher les boutons top
  *
  * @return array Les données du tableau
  */
 function getDataTable(
-        DroitsUtilisateurInterface $droitsUtilisateur, int $etabId, bool $serviceView, int $mois, array $departement,
-        array $etabType, array $etabType2, bool $showSimpleData): array {
-    $stats = getStats($droitsUtilisateur, $etabId, $serviceView, $mois, $departement, $etabType, $etabType2);
+        DroitsUtilisateurInterface $droitsUtilisateur, int $etabId, bool $serviceView, int $mois,
+        EtabFilters $etabFilters, bool $showSimpleData): array {
+    $stats = getStats($droitsUtilisateur, $etabId, $serviceView, $mois, $etabFilters);
     $statsServices = $stats['statsServices'];
     $statsEtabs = $stats['statsEtabs'];
-    $html = '';
     $table = [];
 
     foreach ($statsServices as $service) {
@@ -66,16 +64,14 @@ function getDataTable(
  * @param DroitsUtilisateurInterface $droitsUtilisateur Les droits utilisateur
  * @param int               $idService         L'identifiant du service
  * @param int               $idMois            L'identifiant du mois
- * @param array<int>        $departement       Les départements sur lesquels on souhaite filtrer, [] pour tous
- * @param array<int>        $etabType          Les types d'établissement sur lesquels on souhaite filtrer, [] pour tous
- * @param array<int>        $etabType2         Les type2s d'établissement sur lesquels on souhaite filtrer, [] pour tous
+ * @param EtabFilters       $etabFilters       Les filtres sur lesquels on souhaite filtrer
  *
  * @return array Les données à afficher
  */
 function getTopData(DroitsUtilisateurInterface $droitsUtilisateur, int $idService, int $idMois,
-        array $departement, array $etabType, array $etabType2): array {
+        EtabFilters $etabFilters): array {
     $pdo = DB::getPdo();
-    $res = generateWhereInFilters($droitsUtilisateur, $idMois, $departement, $etabType, $etabType2);
+    $res = generateWhereInFilters($droitsUtilisateur, $idMois, $etabFilters);
 
     $sql =
         "SELECT
@@ -113,7 +109,7 @@ function getTopData(DroitsUtilisateurInterface $droitsUtilisateur, int $idServic
  *
  * @param Exception Si on ne trouve pas l'établissement
  */
-function get_etablissement_id_by_siren(int $mois, string $siren): int {
+function getEtablissementIdBySiren(int $mois, string $siren): int {
     $pdo = DB::getPdo();
     $req = $pdo->prepare("
         SELECT e.id as id
@@ -136,15 +132,13 @@ function get_etablissement_id_by_siren(int $mois, string $siren): int {
  * @param int               $etabId            L'identifiant de l'établissement sélectionné ou -1
  * @param bool              $serviceView       Un booléen pour savoir si l'on attends la vue service ou l'autre
  * @param int               $mois              L'identifiant du mois sur lequel on souhaite filtrer
- * @param array<int>        $departement       Les départements sur lesquels on souhaite filtrer, [] pour tous
- * @param array<int>        $etabType          Les types d'établissement sur lesquels on souhaite filtrer, [] pour tous
- * @param array<int>        $etabType2         Les type2s d'établissement sur lesquels on souhaite filtrer, [] pour tous
+ * @param EtabFilters       $etabFilters       Les filtres sur lesquels on souhaite filtrer
  *
  * @return array Le tableau des résultats
  */
 function getStats(
-        DroitsUtilisateurInterface $droitsUtilisateur, int $etabId, bool $serviceView, int $mois, array $departement,
-        array $etabType, array $etabType2): array {
+        DroitsUtilisateurInterface $droitsUtilisateur, int $etabId, bool $serviceView, int $mois,
+        EtabFilters $etabFilters): array {
     $pdo = DB::getPdo();
     $where = ["id_mois = :id_mois"];
     $statsServices = [];
@@ -160,23 +154,9 @@ function getStats(
         $args['id_etablissement'] = $etabId;
     }
 
-    if ($departement !== []) {
-        $res = DB::generateInClauseAndArgs("%alias%.departement", $departement, 'dep');
-        $where[] = $res[0];
-        $args = array_merge($args, $res[1]);
-    }
-
-    if ($etabType !== []) {
-        $res = DB::generateInClauseAndArgs("%alias%.id_type", $etabType, "etun");
-        $where[] = $res[0];
-        $args = array_merge($args, $res[1]);
-    }
-
-    if ($etabType2 !== []) {
-        $res = DB::generateInClauseAndArgs("%alias%.id_type2", $etabType2, "etdeux");
-        $where[] = $res[0];
-        $args = array_merge($args, $res[1]);
-    }
+    [$filterClauses, $filterArgs] = DB::generateEtabFiltersClauses($etabFilters, '%alias%');
+    $where = array_merge($where, $filterClauses);
+    $args = array_merge($args, $filterArgs);
 
     $res = DB::generateInClauseAndArgs("%alias%.siren", $droitsUtilisateur->getTabSiren(), "siren");
     $where[] = $res[0];
@@ -337,7 +317,7 @@ function getDepartements(DroitsUtilisateurInterface $droitsUtilisateur, int $moi
 function getTypesEtablissements(DroitsUtilisateurInterface $droitsUtilisateur, int $mois, array $departements): array {
     $pdo = DB::getPdo();
     
-    $res = generateWhereInFilters($droitsUtilisateur, $mois, $departements);
+    $res = generateWhereInFilters($droitsUtilisateur, $mois, new EtabFilters($departements));
 
     // On ne récupère que les types d'établissement du mois actuel
     //  au cas où il y'aurait eu des types différents lors d'un autre mois
@@ -366,7 +346,7 @@ function getTypesEtablissements(DroitsUtilisateurInterface $droitsUtilisateur, i
  */
 function getTypes2Etablissements(DroitsUtilisateurInterface $droitsUtilisateur, int $mois, array $departements, array $etabTypes): array {
     $pdo = DB::getPdo();
-    $res = generateWhereInFilters($droitsUtilisateur, $mois, $departements, $etabTypes);
+    $res = generateWhereInFilters($droitsUtilisateur, $mois, new EtabFilters($departements, $etabTypes));
 
     // On ne récupère que les types2 d'établissement du mois actuel et des types actuel
     //  au cas où il y'aurait eu des types2 différents lors d'un autre mois
@@ -388,15 +368,13 @@ function getTypes2Etablissements(DroitsUtilisateurInterface $droitsUtilisateur, 
  *
  * @param DroitsUtilisateurInterface $droitsUtilisateur Les droits utilisateur
  * @param int               $mois              L'identifiant du mois
- * @param array<int>        $departements      Les départements dont on souhaite les établissements
- * @param array<int>        $etabTypes         Les types d'établissement à retourner
- * @param array<int>        $etabTypes2        Les types d'établissement avancé à retourner
+ * @param EtabFilters       $etabFilters       Les filtres sur lesquels on souhaite filtrer
  *
  * @return array<id, string> Un tableau d'établissements
  */
-function getEtablissements(DroitsUtilisateurInterface $droitsUtilisateur, int $mois, array $departements, array $etabTypes, array $etabTypes2): array {
+function getEtablissements(DroitsUtilisateurInterface $droitsUtilisateur, int $mois, EtabFilters $etabFilters): array {
     $pdo = DB::getPdo();
-    $res = generateWhereInFilters($droitsUtilisateur, $mois, $departements, $etabTypes, $etabTypes2);
+    $res = generateWhereInFilters($droitsUtilisateur, $mois, $etabFilters);
 
     /**
      * Converti l'élément "id" du tableau en entier
@@ -427,39 +405,23 @@ function getEtablissements(DroitsUtilisateurInterface $droitsUtilisateur, int $m
  *
  * @param DroitsUtilisateurInterface $droitsUtilisateur Les droits utilisateur
  * @param int               $mois              L'identifiant du mois
- * @param array<int>        $departements      Les départements
- * @param array<int>        $etabTypes         Les types d'établissement
- * @param array<int>        $etabTypes2        Les types d'établissement avancé
+ * @param EtabFilters|null  $etabFilters       Les filtres sur lesquels on souhaite filtrer, aucun si absent
  *
- * @return array<id, string> Un tableau d'établissements
+ * @return array{0: string, 1: array} La clause where (sans le "WHERE") et ses arguments nommés
  */
-function generateWhereInFilters(DroitsUtilisateurInterface $droitsUtilisateur, int $mois, ?array $departements = null, ?array $etabTypes = null, ?array $etabTypes2 = null): array {
-    $where = "se.id_mois = :id_mois";
+function generateWhereInFilters(DroitsUtilisateurInterface $droitsUtilisateur, int $mois, ?EtabFilters $etabFilters = null): array {
+    $where = ["se.id_mois = :id_mois"];
     $args = ['id_mois' => $mois];
 
-    if (!empty($departements)) {
-        $res = DB::generateInClauseAndArgs("e.departement", $departements, "dep");
-        $where .= " AND ".$res[0];
-        $args = array_merge($args, $res[1]);
-    }
-
-    if (!empty($etabTypes)) {
-        $res = DB::generateInClauseAndArgs("e.id_type", $etabTypes, "et1");
-        $where .= " AND ".$res[0];
-        $args = array_merge($args, $res[1]);
-    }
-
-    if (!empty($etabTypes2)) {
-        $res = DB::generateInClauseAndArgs("e.id_type2", $etabTypes2, "et2");
-        $where .= " AND ".$res[0];
-        $args = array_merge($args, $res[1]);
-    }
+    [$filterClauses, $filterArgs] = DB::generateEtabFiltersClauses($etabFilters, 'e');
+    $where = array_merge($where, $filterClauses);
+    $args = array_merge($args, $filterArgs);
 
     $res = DB::generateInClauseAndArgs("e.siren", $droitsUtilisateur->getTabSiren(), "siren");
-    $where .= " AND ".$res[0];
+    $where[] = $res[0];
     $args = array_merge($args, $res[1]);
 
-    return [$where, $args];
+    return [implode(' AND ', $where), $args];
 }
 
 /**

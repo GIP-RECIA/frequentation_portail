@@ -4,6 +4,7 @@ require_once 'vendor/autoload.php';
 require_once 'include/web-functions.php';
 
 use App\Cas;
+use App\EtabFilters;
 use App\SessionCachedDroitsUtilisateur;
 use App\Exception\NoEtabToDisplayException;
 
@@ -35,7 +36,7 @@ function main(): void {
             $mois = intval($listMois[0]['id']);
         }
 
-        $etablissement = !empty($siren) ? get_etablissement_id_by_siren($mois, $siren) : null;
+        $etablissement = !empty($siren) ? getEtablissementIdBySiren($mois, $siren) : null;
         $etabReadOnly = $etablissement !== null;
         $show_simple_data = $etablissement !== null && $role == "National_DIR";
         
@@ -70,7 +71,9 @@ function main(): void {
         if (isset($_POST["resultType"])) {
             $serviceView = $_POST["resultType"] !== VIEW_ETABS;
         }
-        
+
+        $etabFilters = new EtabFilters($departement, $etabType, $etabType2);
+
         $templateDate = [
             'domain' => $_SERVER['HTTP_HOST'],
             'showSimpleData' => $show_simple_data,
@@ -78,15 +81,15 @@ function main(): void {
             'viewService' => $serviceView,
             'listMois' => $listMois,
             'listDepartements' => getDepartements($droitsUtilisateur, $mois),
-            'listTypesEtab' => getTypesEtablissements($droitsUtilisateur, $mois, $departement),
-            'listTypes2Etab' => getTypes2Etablissements($droitsUtilisateur, $mois, $departement, $etabType),
-            'listEtabs' => getEtablissements($droitsUtilisateur, $mois, $departement, $etabType, $etabType2),
+            'listTypesEtab' => getTypesEtablissements($droitsUtilisateur, $mois, $etabFilters->departement),
+            'listTypes2Etab' => getTypes2Etablissements($droitsUtilisateur, $mois, $etabFilters->departement, $etabFilters->etabType),
+            'listEtabs' => getEtablissements($droitsUtilisateur, $mois, $etabFilters),
             'mois' => $mois,
             'departement' => $departement,
             'typesEtab' => $etabType,
             'types2Etab' => $etabType2,
             'etab' => $etab,
-            'table' => getDataTable($droitsUtilisateur, $etab, $serviceView, $mois, $departement, $etabType, $etabType2, $show_simple_data),
+            'table' => getDataTable($droitsUtilisateur, $etab, $serviceView, $mois, $etabFilters, $show_simple_data),
         ];
 
         echo renderTwig('index.html.twig', $templateDate);
