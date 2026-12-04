@@ -78,3 +78,7 @@ tooling:
     service: appserver
     description: Génère des XML de démo dans xml/ puis les importe (6 derniers mois)
     cmd: php .lando/fixtures.php
+  test:
+    service: appserver
+    description: Lance la suite PHPUnit (tests/Unit)
+    cmd: vendor/bin/phpunit
