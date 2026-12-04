@@ -235,7 +235,7 @@ function resolveOrQueueEtabIds(PDO $pdo, array $arrEtabs): array {
  * @return array Le tableau des établissements mis à jour
  */
 function insertMissingEtabs(PDO $pdo, array $etabsToInsert, array $arrEtabs, ?string $env, PDOStatement $reqInsertEtab): array {
-    if (sizeof($etabsToInsert) === 0) {
+    if (empty($etabsToInsert)) {
         return $arrEtabs;
     }
 
@@ -488,12 +488,7 @@ function getIdServiceFromName(array &$arrIdServiceFromName, string $serviceName)
 
     $req = $pdo->prepare("SELECT id FROM services WHERE nom = :nom");
     $req->execute(['nom' => $serviceName]);
-
-    if ($row = $req->fetch(PDO::FETCH_ASSOC)) {
-        $idService = $row['id'];
-    } else {
-
-    }
+    $row = $req->fetch(PDO::FETCH_ASSOC);
 
     if ($row) {
         $idService = $row['id'];
