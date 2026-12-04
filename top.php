@@ -4,7 +4,7 @@ require 'vendor/autoload.php';
 require 'include/web-functions.php';
 
 use App\Cas;
-use App\DroitsUtilisateur;
+use App\SessionCachedDroitsUtilisateur;
 use App\Exception\InvalidRequestException;
 
 const VIEW_SERVICES = "services";
@@ -43,7 +43,7 @@ function main(): void {
         
         $mois = intval($mois);
         $serviceId = intval($serviceId);
-        $droitsUtilisateur = DroitsUtilisateur::createDefault();
+        $droitsUtilisateur = SessionCachedDroitsUtilisateur::createDefault();
         $templateDate = ['table' => getTopData($droitsUtilisateur, $serviceId, $mois, $departement, $etabType, $etabType2)];
         echo renderTwig('top.html.twig', $templateDate);
     } catch (Exception $e) {

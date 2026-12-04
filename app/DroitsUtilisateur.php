@@ -2,15 +2,14 @@
 
 namespace App;
 
-use App\Cas;
-use App\Config;
 use App\Contract\CasClientInterface;
 use App\Contract\ConfigInterface;
+use App\Contract\DroitsUtilisateurInterface;
 use App\Contract\LdapClientInterface;
 use App\Exception\LdapException;
 use App\Exception\NoEtabToDisplayException;
 
-class DroitsUtilisateur {
+class DroitsUtilisateur implements DroitsUtilisateurInterface {
     private const array ATTR_A_RECUP_USER = ["ismemberof", "escouai"];
     private const array ATTR_A_RECUP_STRUCT = ["entstructuresiren"];
 
@@ -47,25 +46,17 @@ class DroitsUtilisateur {
         $this->ldap = $ldap;
         $this->cas = $cas;
 
-        session_start();
+        $ldapConf = $this->config->get('ldap');
 
-        if (!array_key_exists('tabSiren', $_SESSION) || $this->config->get('debug', 'disableCacheSession') === true) {
-            $ldapConf = $this->config->get('ldap');
-
-            if (!$this->ldap->connect($ldapConf['protocole'], $ldapConf['host'], $ldapConf['port'])) {
-                throw new LdapException("Unable to connect to ldap.");
-            }
-
-            if (!$this->ldap->bind($ldapConf['dn'], $ldapConf['password'])) {
-                throw new LdapException("Unable to bind to ldap.");
-            }
-
-            $this->generateListeSiren();
-
-            $_SESSION['tabSiren'] = $this->tabSiren;
-        } else {
-            $this->tabSiren = $_SESSION['tabSiren'];
+        if (!$this->ldap->connect($ldapConf['protocole'], $ldapConf['host'], $ldapConf['port'])) {
+            throw new LdapException("Unable to connect to ldap.");
         }
+
+        if (!$this->ldap->bind($ldapConf['dn'], $ldapConf['password'])) {
+            throw new LdapException("Unable to bind to ldap.");
+        }
+
+        $this->generateListeSiren();
     }
 
     /**
@@ -75,13 +66,6 @@ class DroitsUtilisateur {
         if (isset($this->ldap)) {
             $this->ldap->close();
         }
-    }
-
-    /**
-     * Instancie DroitsUtilisateur avec les implémentations réelles (LDAP/config/CAS)
-     */
-    public static function createDefault(): self {
-        return new self(Config::getInstance(), new LdapClient(), Cas::getInstance());
     }
 
     public function getTabSiren(): array {

@@ -4,7 +4,7 @@ require 'vendor/autoload.php';
 require 'include/web-functions.php';
 
 use App\Cas;
-use App\DroitsUtilisateur;
+use App\SessionCachedDroitsUtilisateur;
 use App\Exception\NoEtabToDisplayException;
 
 const VIEW_SERVICES = "services";
@@ -49,7 +49,7 @@ function main(): void {
         $etabType = [];
         $etabType2 = [];
         $serviceView = true;
-        $droitsUtilisateur = DroitsUtilisateur::createDefault();
+        $droitsUtilisateur = SessionCachedDroitsUtilisateur::createDefault();
         
         if (isset($_POST["etabType"])) {
             $etabType = array_map(intval(...), $_POST["etabType"]);

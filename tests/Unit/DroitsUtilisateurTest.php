@@ -20,17 +20,6 @@ final class DroitsUtilisateurTest extends TestCase {
         'password' => 'secret',
     ];
 
-    protected function tearDown(): void {
-        // Chaque test appelle session_start() via le constructeur. On efface
-        // tabSiren AVANT de fermer la session, sinon la valeur reste persistée
-        // sur disque et pollue le prochain session_start() du test suivant.
-        unset($_SESSION['tabSiren']);
-
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
-    }
-
     private function configReturning(array $ldap, array $departments = [18, 28, 37]): ConfigInterface&MockObject {
         $config = $this->createMock(ConfigInterface::class);
         $config->method('get')->willReturnCallback(

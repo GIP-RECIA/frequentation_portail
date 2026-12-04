@@ -2,13 +2,13 @@
 
 use App\Config;
 use App\DB;
-use App\DroitsUtilisateur;
+use App\Contract\DroitsUtilisateurInterface;
 use App\Exception\EtablissementNotFoundException;
 
 /**
  * Retourne les données du tableau a afficher
  *
- * @param DroitsUtilisateur $droitsUtilisateur Les droits utilisateur
+ * @param DroitsUtilisateurInterface $droitsUtilisateur Les droits utilisateur
  * @param int               $etabId            L'identifiant de l'établissement sélectionné ou -1
  * @param bool              $serviceView       Un booléen pour savoir si l'on attends la vue service ou l'autre
  * @param int               $mois              L'identifiant du mois sur lequel on souhaite filtrer
@@ -20,7 +20,7 @@ use App\Exception\EtablissementNotFoundException;
  * @return array Les données du tableau
  */
 function getDataTable(
-        DroitsUtilisateur $droitsUtilisateur, int $etabId, bool $serviceView, int $mois, array $departement,
+        DroitsUtilisateurInterface $droitsUtilisateur, int $etabId, bool $serviceView, int $mois, array $departement,
         array $etabType, array $etabType2, bool $showSimpleData): array {
     $stats = getStats($droitsUtilisateur, $etabId, $serviceView, $mois, $departement, $etabType, $etabType2);
     $statsServices = $stats['statsServices'];
@@ -63,7 +63,7 @@ function getDataTable(
 /**
  * Génère les données de la popup top
  *
- * @param DroitsUtilisateur $droitsUtilisateur Les droits utilisateur
+ * @param DroitsUtilisateurInterface $droitsUtilisateur Les droits utilisateur
  * @param int               $idService         L'identifiant du service
  * @param int               $idMois            L'identifiant du mois
  * @param array<int>        $departement       Les départements sur lesquels on souhaite filtrer, [] pour tous
@@ -72,7 +72,7 @@ function getDataTable(
  *
  * @return array Les données à afficher
  */
-function getTopData(DroitsUtilisateur $droitsUtilisateur, int $idService, int $idMois,
+function getTopData(DroitsUtilisateurInterface $droitsUtilisateur, int $idService, int $idMois,
         array $departement, array $etabType, array $etabType2): array {
     $pdo = DB::getPdo();
     $res = generateWhereInFilters($droitsUtilisateur, $idMois, $departement, $etabType, $etabType2);
@@ -132,7 +132,7 @@ function get_etablissement_id_by_siren(int $mois, string $siren): int {
 /**
  * Récupère les statistiques des différents services d'une établissement ou des différents établissement
  *
- * @param DroitsUtilisateur $droitsUtilisateur Les droits utilisateur
+ * @param DroitsUtilisateurInterface $droitsUtilisateur Les droits utilisateur
  * @param int               $etabId            L'identifiant de l'établissement sélectionné ou -1
  * @param bool              $serviceView       Un booléen pour savoir si l'on attends la vue service ou l'autre
  * @param int               $mois              L'identifiant du mois sur lequel on souhaite filtrer
@@ -143,7 +143,7 @@ function get_etablissement_id_by_siren(int $mois, string $siren): int {
  * @return array Le tableau des résultats
  */
 function getStats(
-        DroitsUtilisateur $droitsUtilisateur, int $etabId, bool $serviceView, int $mois, array $departement,
+        DroitsUtilisateurInterface $droitsUtilisateur, int $etabId, bool $serviceView, int $mois, array $departement,
         array $etabType, array $etabType2): array {
     $pdo = DB::getPdo();
     $where = ["id_mois = :id_mois"];
@@ -295,12 +295,12 @@ function getListMois(?string $siren = null): array {
 /**
  * Retourne la liste des département en fonction du mois
  *
- * @param DroitsUtilisateur $droitsUtilisateur Les droits utilisateur
+ * @param DroitsUtilisateurInterface $droitsUtilisateur Les droits utilisateur
  * @param int               $mois              L'identifiant du mois
  *
  * @return array<int> Un tableau des départements
  */
-function getDepartements(DroitsUtilisateur $droitsUtilisateur, int $mois): array {
+function getDepartements(DroitsUtilisateurInterface $droitsUtilisateur, int $mois): array {
     $pdo = DB::getPdo();
     /**
      * Converti l'élément "departement" du tableau en entier
@@ -328,13 +328,13 @@ function getDepartements(DroitsUtilisateur $droitsUtilisateur, int $mois): array
 /**
  * Retourne la liste des types d'établissement
  *
- * @param DroitsUtilisateur $droitsUtilisateur Les droits utilisateur
+ * @param DroitsUtilisateurInterface $droitsUtilisateur Les droits utilisateur
  * @param int               $mois              L'identifiant du mois
  * @param array<int>        $departements      Les départements dont on souhaite les établissements
  *
  * @return array<string> Un tableau de types d'établissements
  */
-function getTypesEtablissements(DroitsUtilisateur $droitsUtilisateur, int $mois, array $departements): array {
+function getTypesEtablissements(DroitsUtilisateurInterface $droitsUtilisateur, int $mois, array $departements): array {
     $pdo = DB::getPdo();
     
     $res = generateWhereInFilters($droitsUtilisateur, $mois, $departements);
@@ -357,14 +357,14 @@ function getTypesEtablissements(DroitsUtilisateur $droitsUtilisateur, int $mois,
 /**
  * Retourne la liste des types2 d'établissement
  *
- * @param DroitsUtilisateur $droitsUtilisateur Les droits utilisateur
+ * @param DroitsUtilisateurInterface $droitsUtilisateur Les droits utilisateur
  * @param int               $mois              L'identifiant du mois
  * @param array<int>        $departements      Les départements dont on souhaite les établissements
  * @param array<int>        $etabTypes         Les types d'établissement à retourner
  *
  * @return array<string> Un tableau de types2 d'établissements
  */
-function getTypes2Etablissements(DroitsUtilisateur $droitsUtilisateur, int $mois, array $departements, array $etabTypes): array {
+function getTypes2Etablissements(DroitsUtilisateurInterface $droitsUtilisateur, int $mois, array $departements, array $etabTypes): array {
     $pdo = DB::getPdo();
     $res = generateWhereInFilters($droitsUtilisateur, $mois, $departements, $etabTypes);
 
@@ -386,7 +386,7 @@ function getTypes2Etablissements(DroitsUtilisateur $droitsUtilisateur, int $mois
 /**
  * Retourne la liste des établissements en fonction du/des types d'établissement si ils sont présents
  *
- * @param DroitsUtilisateur $droitsUtilisateur Les droits utilisateur
+ * @param DroitsUtilisateurInterface $droitsUtilisateur Les droits utilisateur
  * @param int               $mois              L'identifiant du mois
  * @param array<int>        $departements      Les départements dont on souhaite les établissements
  * @param array<int>        $etabTypes         Les types d'établissement à retourner
@@ -394,7 +394,7 @@ function getTypes2Etablissements(DroitsUtilisateur $droitsUtilisateur, int $mois
  *
  * @return array<id, string> Un tableau d'établissements
  */
-function getEtablissements(DroitsUtilisateur $droitsUtilisateur, int $mois, array $departements, array $etabTypes, array $etabTypes2): array {
+function getEtablissements(DroitsUtilisateurInterface $droitsUtilisateur, int $mois, array $departements, array $etabTypes, array $etabTypes2): array {
     $pdo = DB::getPdo();
     $res = generateWhereInFilters($droitsUtilisateur, $mois, $departements, $etabTypes, $etabTypes2);
 
@@ -425,7 +425,7 @@ function getEtablissements(DroitsUtilisateur $droitsUtilisateur, int $mois, arra
 /**
  * Retourne la clause where et les arguments des filtres
  *
- * @param DroitsUtilisateur $droitsUtilisateur Les droits utilisateur
+ * @param DroitsUtilisateurInterface $droitsUtilisateur Les droits utilisateur
  * @param int               $mois              L'identifiant du mois
  * @param array<int>        $departements      Les départements
  * @param array<int>        $etabTypes         Les types d'établissement
@@ -433,7 +433,7 @@ function getEtablissements(DroitsUtilisateur $droitsUtilisateur, int $mois, arra
  *
  * @return array<id, string> Un tableau d'établissements
  */
-function generateWhereInFilters(DroitsUtilisateur $droitsUtilisateur, int $mois, ?array $departements = null, ?array $etabTypes = null, ?array $etabTypes2 = null): array {
+function generateWhereInFilters(DroitsUtilisateurInterface $droitsUtilisateur, int $mois, ?array $departements = null, ?array $etabTypes = null, ?array $etabTypes2 = null): array {
     $where = "se.id_mois = :id_mois";
     $args = ['id_mois' => $mois];
 

@@ -4,7 +4,7 @@ require 'vendor/autoload.php';
 require 'include/web-functions.php';
 
 use App\Cas;
-use App\DroitsUtilisateur;
+use App\SessionCachedDroitsUtilisateur;
 use App\Exception\InvalidRequestException;
 
 const VIEW_SERVICES = "services";
@@ -44,7 +44,7 @@ function main(): void {
         $mois = intval($mois);
         $pos = intval($pos);
         $res = [];
-        $droitsUtilisateur = DroitsUtilisateur::createDefault();
+        $droitsUtilisateur = SessionCachedDroitsUtilisateur::createDefault();
 
         switch ($pos) {
             case 1:
