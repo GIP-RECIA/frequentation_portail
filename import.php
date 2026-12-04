@@ -10,7 +10,7 @@ function main(): void {
     try {
         $config = Config::getInstance();
 
-        $options = getopt('d:c:v');
+        $options = getopt('d:c:vy');
         
         $date = $options['d'] ?? null;
         $chemin = $options['c'] ?? $config->get('importDir');
