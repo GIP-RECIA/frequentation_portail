@@ -2,9 +2,9 @@
 
 namespace App;
 
-use Exception;
 use phpCAS;
 use App\Config;
+use App\Exception\CasException;
 
 /**
  * Permet de gérer le cas
@@ -19,9 +19,7 @@ class Cas {
      * @return Cas L'instance Cas
      **/
     public static function getInstance(): Cas {
-        if (is_null(self::$_instance)) {
-            self::$_instance = new Cas();
-        }
+        self::$_instance ??= new Cas();
 
         return self::$_instance;
     }
@@ -43,14 +41,15 @@ class Cas {
             $cas_port = $configCas["port"];
             $cas_context = $configCas["context"];
             $cas_server_ca_cert_path = $configCas["certificat"];
-            
+            $cas_service_base_url = $configCas["service_base_url"];
+
             $cas_reals_hosts = [$cas_host];
             //si uniquement tranmission attribut
             phpCAS::setDebug(false);
             //phpCAS::setVerbose(true);
-            
-            phpCAS::client(CAS_VERSION_2_0, $cas_host, $cas_port, $cas_context);
-            //phpCAS::client(SAML_VERSION_1_1, $cas_host, $cas_port, $cas_context);
+
+            phpCAS::client(CAS_VERSION_2_0, $cas_host, $cas_port, $cas_context, $cas_service_base_url);
+            //phpCAS::client(SAML_VERSION_1_1, $cas_host, $cas_port, $cas_context, $cas_service_base_url);
             
             phpCAS::setCasServerCACert($cas_server_ca_cert_path);
             phpCAS::handleLogoutRequests(true, $cas_reals_hosts);
@@ -96,6 +95,6 @@ class Cas {
             return strtolower($debugUid);
         }
 
-        throw new Exception("Impossible de récupérer l'uid de l'utilisateur");
+        throw new CasException("Impossible de récupérer l'uid de l'utilisateur");
     }
 }

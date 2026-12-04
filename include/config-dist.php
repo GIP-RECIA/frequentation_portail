@@ -13,6 +13,7 @@ return [
         'port' => 443,
         'context' => "cas",
         'certificat' => "",
+        'service_base_url' => "", // ex: https://lycees.netocentre.fr
     ],
     'ldap' => [
         'protocole' => "ldap",
