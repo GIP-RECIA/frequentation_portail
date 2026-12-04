@@ -9,7 +9,7 @@ use App\Contract\ConfigInterface;
  */
 class Config implements ConfigInterface {
     private $settings = [];
-    private static $instance; // L'attribut qui stockera l'instance unique
+    private static ?Config $instance = null; // L'attribut qui stockera l'instance unique
 
     /**
      * La méthode statique qui permet d'instancier ou de récupérer l'instance unique

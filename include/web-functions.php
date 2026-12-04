@@ -105,9 +105,9 @@ function getTopData(DroitsUtilisateurInterface $droitsUtilisateur, int $idServic
  * @param int    $mois  L'identifiant du mois sur lequel on souhaite filtrer
  * @param string $siren Le siren de l'établissement
  *
- * @param int L'id de l'établissement
+ * @return int L'id de l'établissement
  *
- * @param Exception Si on ne trouve pas l'établissement
+ * @throws EtablissementNotFoundException Si on ne trouve pas l'établissement
  */
 function getEtablissementIdBySiren(int $mois, string $siren): int {
     $pdo = DB::getPdo();
@@ -140,6 +140,7 @@ function getStats(
         DroitsUtilisateurInterface $droitsUtilisateur, int $etabId, bool $serviceView, int $mois,
         EtabFilters $etabFilters): array {
     $pdo = DB::getPdo();
+    $aliasPlaceholder = '%alias%';
     $where = ["id_mois = :id_mois"];
     $statsServices = [];
     $statsEtabs = [];
@@ -154,11 +155,11 @@ function getStats(
         $args['id_etablissement'] = $etabId;
     }
 
-    [$filterClauses, $filterArgs] = DB::generateEtabFiltersClauses($etabFilters, '%alias%');
+    [$filterClauses, $filterArgs] = DB::generateEtabFiltersClauses($etabFilters, $aliasPlaceholder);
     $where = array_merge($where, $filterClauses);
     $args = array_merge($args, $filterArgs);
 
-    $res = DB::generateInClauseAndArgs("%alias%.siren", $droitsUtilisateur->getTabSiren(), "siren");
+    $res = DB::generateInClauseAndArgs("{$aliasPlaceholder}.siren", $droitsUtilisateur->getTabSiren(), "siren");
     $where[] = $res[0];
     $args = array_merge($args, $res[1]);
 
@@ -184,8 +185,8 @@ function getStats(
         $groupBy2 = "GROUP BY id_etablissement";
     }
 
-    $where1 = str_replace("%alias%", $alias, $where);
-    $where2 = str_replace("%alias%", "etab", $where);
+    $where1 = str_replace($aliasPlaceholder, $alias, $where);
+    $where2 = str_replace($aliasPlaceholder, "etab", $where);
 
     $sql =
         "SELECT
@@ -370,7 +371,7 @@ function getTypes2Etablissements(DroitsUtilisateurInterface $droitsUtilisateur, 
  * @param int               $mois              L'identifiant du mois
  * @param EtabFilters       $etabFilters       Les filtres sur lesquels on souhaite filtrer
  *
- * @return array<id, string> Un tableau d'établissements
+ * @return array<int, array{id: int, nom: string}> La liste des établissements
  */
 function getEtablissements(DroitsUtilisateurInterface $droitsUtilisateur, int $mois, EtabFilters $etabFilters): array {
     $pdo = DB::getPdo();

@@ -5,14 +5,15 @@ namespace App;
 use phpCAS;
 use App\Config;
 use App\Contract\CasClientInterface;
+use App\Contract\ConfigInterface;
 use App\Exception\CasException;
 
 /**
  * Permet de gérer le cas
  */
 class Cas implements CasClientInterface {
-    private $config = null;
-    private static $instance; // L'attribut qui stockera l'instance unique
+    private ConfigInterface $config;
+    private static ?Cas $instance = null; // L'attribut qui stockera l'instance unique
 
     /**
      * La méthode statique qui permet d'instancier ou de récupérer l'instance unique
@@ -87,7 +88,7 @@ class Cas implements CasClientInterface {
     /**
      * Retourne l'identifiant de l'utilisateur courant
      *
-     * @param string uid user
+     * @return string L'uid de l'utilisateur
      */
     public function getUidUser(): string {
         if ($this->config->get('env') !== "dev") {
