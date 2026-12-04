@@ -15,8 +15,8 @@ function main(): void {
         $cas = Cas::getInstance();
         $cas->init();
 
-        $mois = $_POST["mois"];
-        $serviceId = $_POST["serviceId"];
+        $mois = $_POST["mois"] ?? null;
+        $serviceId = $_POST["serviceId"] ?? null;
         $departement = [];
         $etabType = [];
         $etabType2 = [];

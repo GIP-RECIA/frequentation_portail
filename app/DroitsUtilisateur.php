@@ -56,7 +56,9 @@ class DroitsUtilisateur {
                 throw new LdapException("Unable to connect to ldap.");
             }
 
-            $this->ldap->bind($ldapConf['dn'], $ldapConf['password']);
+            if (!$this->ldap->bind($ldapConf['dn'], $ldapConf['password'])) {
+                throw new LdapException("Unable to bind to ldap.");
+            }
 
             $this->generateListeSiren();
 

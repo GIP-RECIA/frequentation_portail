@@ -60,11 +60,14 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
     $sql .= "WHERE id NOT IN (SELECT DISTINCT id_etablissement FROM stats_etabs)";
     $sql .= " AND id NOT IN (SELECT DISTINCT id_etablissement FROM stats_services); ";
     // Effacer les services qui ne sont plus liées a aucun stats_services
-    $sql .= "DELETE FROM services WHERE id NOT IN (SELECT DISTINCT id_service FROM stats_services)";
+    $sql .= "DELETE FROM services WHERE id NOT IN (SELECT DISTINCT id_service FROM stats_services); ";
     // Effacer les types qui ne sont plus liées a aucun etab
-    $sql .= "DELETE FROM types WHERE id NOT IN (SELECT DISTINCT id_type FROM etablissements);";
+    $sql .= "DELETE FROM types WHERE id NOT IN (SELECT DISTINCT id_type FROM etablissements); ";
+    // Effacer les types2 qui ne sont plus liées a aucun etab
+    $sql .= "DELETE FROM types2 WHERE id NOT IN (SELECT DISTINCT id_type2 FROM etablissements);";
     $req = $pdo->prepare($sql);
     $req->execute();
+    $req->closeCursor();
     // Insertion du couple mois année
     $req = $pdo->prepare("INSERT INTO mois (mois, annee) VALUES (:mois, :annee)");
     $req->execute($arrMois);
