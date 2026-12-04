@@ -1,0 +1,80 @@
+name: frequentation-portail
+
+# Environnement local de dev - voir la note Obsidian
+# Projets/frequentation_portail/Environnement local (Lando).md
+#
+# Premier lancement :
+#   docker start openldap-test   (ou ../docker-openldap-test/scripts/up.sh)
+#   lando start
+#   lando fixtures                (génère + importe des stats de démo)
+#   -> https://frequentation-portail.lndo.site
+
+recipe: lamp
+config:
+  webroot: .
+  # Cible de la migration. Pour revoir le comportement "historique",
+  # passer à '7.4' puis `lando rebuild -y`.
+  php: '8.5'
+  via: apache
+  # La prod tournait en MariaDB 10.3 (cf. en-tête du dump SQL)
+  database: mariadb:10.11
+  composer_version: 2
+
+services:
+  appserver:
+    xdebug: false
+    config:
+      php: .lando/php.ini
+    build_as_root:
+      # ext-ldap n'est pas fournie par l'image PHP 8.5 de Lando
+      - apt-get update -y && apt-get install -y libldap2-dev
+      - docker-php-ext-configure ldap && docker-php-ext-install ldap
+    build:
+      # include/config.php est gitignoré : on part de la conf lando si absent
+      - test -f include/config.php || cp .lando/config.php include/config.php
+      - mkdir -p cache
+      - composer install
+    overrides:
+      networks:
+        default: {}
+        # Réseau partagé avec ../docker-openldap-test (container openldap-test)
+        recia-local: {}
+
+  database:
+    creds:
+      user: frequentation
+      password: frequentation
+      database: frequentation_portail
+    # Port hôte aléatoire (3306/3307 souvent pris par d'autres projets) : voir `lando info`
+    portforward: true
+    run:
+      # Idempotent : le dump n'utilise que des CREATE TABLE IF NOT EXISTS
+      - mysql -u root frequentation_portail < /app/data/frequentation_portail_structure.sql
+
+  node:
+    type: node:20
+    build:
+      # npm ci : ne réécrit pas package-lock.json (lockfile v1, npm 10 le convertirait en v3).
+      # --legacy-peer-deps : uglifyjs-webpack-plugin (inutilisé) exige webpack 4, le projet est en webpack 5.
+      - npm ci --legacy-peer-deps
+      - npm run build-dev
+
+networks:
+  recia-local:
+    external: true
+
+tooling:
+  npm:
+    service: node
+  assets:
+    service: node
+    description: Recompile le JS/CSS (webpack) dans assets/
+    cmd: npm run build-dev
+  import:
+    service: appserver
+    description: "Lance l'import d'un mois depuis xml/ (ex: lando import -d 2026/10)"
+    cmd: php import.php -c xml -v
+  fixtures:
+    service: appserver
+    description: Génère des XML de démo dans xml/ puis les importe (6 derniers mois)
+    cmd: php .lando/fixtures.php
