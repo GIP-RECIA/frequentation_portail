@@ -10,7 +10,13 @@
           "App\\": "app/"
       }
   },
+  "autoload-dev": {
+      "psr-4": {
+          "App\\Tests\\": "tests/"
+      }
+  },
   "require-dev": {
-    "rector/rector": "^2.9"
+    "rector/rector": "^2.9",
+    "phpunit/phpunit": "^11"
   }
 }

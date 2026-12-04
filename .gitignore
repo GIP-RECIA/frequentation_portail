@@ -4,3 +4,4 @@
 /cache
 /node_modules
 /assets
+/.phpunit.result.cache
