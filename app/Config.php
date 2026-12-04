@@ -24,7 +24,7 @@ class Config implements ConfigInterface {
      * Le constructeur avec sa logique est privé pour empêcher l'instanciation en dehors de la classe
      **/
     private function __construct() {
-        $this->settings = require_once('./include/config.php');
+        $this->settings = require_once './include/config.php';
     }
 
     /**
@@ -36,18 +36,10 @@ class Config implements ConfigInterface {
      *  @return mixed
      **/
     public function get(string $key1, ?string $key2 = null): mixed {
-        if (!isset($this->settings[$key1])) {
-            return null;
-        }
-
         if ($key2 !== null) {
-            if (!isset($this->settings[$key1][$key2])) {
-                return null;
-            }
-
-            return $this->settings[$key1][$key2];
+            return $this->settings[$key1][$key2] ?? null;
         }
-        
-        return $this->settings[$key1];
+
+        return $this->settings[$key1] ?? null;
     }
 }
