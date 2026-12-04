@@ -2,15 +2,15 @@
 
 namespace App;
 
-use App\Config;
 use App\Cas;
+use App\Config;
+use App\Contract\CasClientInterface;
+use App\Contract\ConfigInterface;
+use App\Contract\LdapClientInterface;
 use App\Exception\LdapException;
 use App\Exception\NoEtabToDisplayException;
 
 class DroitsUtilisateur {
-    /** @var LDAP\Connection|false */
-    private $ldap = null;
-
     private const array ATTR_A_RECUP_USER = ["ismemberof", "escouai"];
     private const array ATTR_A_RECUP_STRUCT = ["entstructuresiren"];
 
@@ -28,26 +28,35 @@ class DroitsUtilisateur {
     /** @var string Le champ de l'uai */
     private const string UAI = 'escouai';
 
+    private ConfigInterface $config;
+    private LdapClientInterface $ldap;
+    private CasClientInterface $cas;
+
     /** @var array */
     private $tabSiren = [];
 
     /**
      * Constructeur
+     *
+     * @param ConfigInterface     $config La configuration
+     * @param LdapClientInterface $ldap   Le client LDAP
+     * @param CasClientInterface  $cas    Le client CAS, pour récupérer l'uid de l'utilisateur
      **/
-    public function __construct() {
-        $config = Config::getInstance();
+    public function __construct(ConfigInterface $config, LdapClientInterface $ldap, CasClientInterface $cas) {
+        $this->config = $config;
+        $this->ldap = $ldap;
+        $this->cas = $cas;
+
         session_start();
 
-        if (!array_key_exists('tabSiren', $_SESSION) || $config->get('debug', 'disableCacheSession') === true) {
-            $ldapConf = $config->get('ldap');
-            $this->ldap = ldap_connect("{$ldapConf['protocole']}://{$ldapConf['host']}:{$ldapConf['port']}");
-    
-            if ($this->ldap === false) {
+        if (!array_key_exists('tabSiren', $_SESSION) || $this->config->get('debug', 'disableCacheSession') === true) {
+            $ldapConf = $this->config->get('ldap');
+
+            if (!$this->ldap->connect($ldapConf['protocole'], $ldapConf['host'], $ldapConf['port'])) {
                 throw new LdapException("Unable to connect to ldap.");
             }
-    
-            ldap_set_option($this->ldap, LDAP_OPT_PROTOCOL_VERSION, 3);
-            ldap_bind($this->ldap, $ldapConf['dn'], $ldapConf['password']);
+
+            $this->ldap->bind($ldapConf['dn'], $ldapConf['password']);
 
             $this->generateListeSiren();
 
@@ -55,16 +64,22 @@ class DroitsUtilisateur {
         } else {
             $this->tabSiren = $_SESSION['tabSiren'];
         }
-
     }
 
     /**
      * Destructeur
      */
     public function __destruct() {
-        if ($this->ldap !== null) {
-            ldap_close($this->ldap);
+        if (isset($this->ldap)) {
+            $this->ldap->close();
         }
+    }
+
+    /**
+     * Instancie DroitsUtilisateur avec les implémentations réelles (LDAP/config/CAS)
+     */
+    public static function createDefault(): self {
+        return new self(Config::getInstance(), new LdapClient(), Cas::getInstance());
     }
 
     public function getTabSiren(): array {
@@ -75,18 +90,16 @@ class DroitsUtilisateur {
      * Génère la liste des siren des établissement que l'utilisateur peut voir
      */
     private function generateListeSiren(): void {
-        $config = Config::getInstance();
-        $confLdap = $config->get('ldap');
-        $uid = (Cas::getInstance())->getUidUser();
+        $uid = $this->cas->getUidUser();
         $dn = 'ou=people,dc=esco-centre,dc=fr';
-        $sr = ldap_search($this->ldap, $dn, "(uid={$uid})", self::ATTR_A_RECUP_USER);
-        $userInfos = ldap_get_entries($this->ldap, $sr);
+        $userInfos = $this->ldap->search($dn, "(uid={$uid})", self::ATTR_A_RECUP_USER);
         $groupsAdminCollege = [];
         $filters = [];
+        $filter = '';
 
         // Construction du tableau de la liste des groupes admin de collège a tester
         //  et affectation à false du fait d'être admin par un de ces groupes
-        foreach ($config->get('departments') as $department) {
+        foreach ($this->config->get('departments') as $department) {
             $groupsAdminCollege[$department] = str_replace("%DEP%", $department, self::GRP_ADMIN_COLLEGE);
         }
 
@@ -150,8 +163,7 @@ class DroitsUtilisateur {
         // On joue la requête avec le filtre et on ajoute tous les siren
         if (!empty($filters)) {
             $filter = "(&(objectclass=ENTEtablissement)(|".implode('', $filters)."))";
-            $sr = ldap_search($this->ldap, $dn, $filter, self::ATTR_A_RECUP_STRUCT);
-            $etabs = ldap_get_entries($this->ldap, $sr);
+            $etabs = $this->ldap->search($dn, $filter, self::ATTR_A_RECUP_STRUCT);
 
             if ($etabs === false) {
                 throw new LdapException("Impossible de trouver le ou les établissements dans le ldap avec le filtre {$filter}");
@@ -160,7 +172,7 @@ class DroitsUtilisateur {
             foreach ($etabs as $key => $etab) {
                 if ($key !== "count" && $etab['entstructuresiren']['count'] > 0) {
                     $siren = $etab['entstructuresiren'][0];
-    
+
                     if (!in_array($siren, $this->tabSiren, true)) {
                         $this->tabSiren[] = $siren;
                     }

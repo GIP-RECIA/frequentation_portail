@@ -49,7 +49,7 @@ function main(): void {
         $etabType = [];
         $etabType2 = [];
         $serviceView = true;
-        $droitsUtilisateur = new DroitsUtilisateur();
+        $droitsUtilisateur = DroitsUtilisateur::createDefault();
         
         if (isset($_POST["etabType"])) {
             $etabType = array_map(intval(...), $_POST["etabType"]);

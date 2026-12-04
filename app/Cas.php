@@ -4,12 +4,13 @@ namespace App;
 
 use phpCAS;
 use App\Config;
+use App\Contract\CasClientInterface;
 use App\Exception\CasException;
 
 /**
  * Permet de gérer le cas
  */
-class Cas {
+class Cas implements CasClientInterface {
     private $config = null;
     private static $_instance; // L'attribut qui stockera l'instance unique
 
@@ -41,7 +42,11 @@ class Cas {
             $cas_port = $configCas["port"];
             $cas_context = $configCas["context"];
             $cas_server_ca_cert_path = $configCas["certificat"];
-            $cas_service_base_url = $configCas["service_base_url"];
+            $cas_service_base_url = $configCas["service_base_url"] ?? null;
+
+            if (empty($cas_service_base_url)) {
+                throw new CasException("La clé de configuration 'cas.service_base_url' est manquante ou vide : obligatoire depuis apereo/phpcas 1.6.");
+            }
 
             $cas_reals_hosts = [$cas_host];
             //si uniquement tranmission attribut

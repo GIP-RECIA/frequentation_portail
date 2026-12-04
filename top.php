@@ -43,7 +43,7 @@ function main(): void {
         
         $mois = intval($mois);
         $serviceId = intval($serviceId);
-        $droitsUtilisateur = new DroitsUtilisateur();
+        $droitsUtilisateur = DroitsUtilisateur::createDefault();
         $templateDate = ['table' => getTopData($droitsUtilisateur, $serviceId, $mois, $departement, $etabType, $etabType2)];
         echo renderTwig('top.html.twig', $templateDate);
     } catch (Exception $e) {

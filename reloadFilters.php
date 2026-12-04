@@ -44,7 +44,7 @@ function main(): void {
         $mois = intval($mois);
         $pos = intval($pos);
         $res = [];
-        $droitsUtilisateur = new DroitsUtilisateur();
+        $droitsUtilisateur = DroitsUtilisateur::createDefault();
 
         switch ($pos) {
             case 1:

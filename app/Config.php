@@ -2,10 +2,12 @@
 
 namespace App;
 
+use App\Contract\ConfigInterface;
+
 /**
  * Permet de récupérer la configuration
  */
-class Config {
+class Config implements ConfigInterface {
     private $settings = [];
     private static $_instance; // L'attribut qui stockera l'instance unique
 
@@ -33,7 +35,7 @@ class Config {
      *
      *  @return mixed
      **/
-    public function get(string $key1, ?string $key2 = null) {
+    public function get(string $key1, ?string $key2 = null): mixed {
         if (!isset($this->settings[$key1])) {
             return null;
         }
