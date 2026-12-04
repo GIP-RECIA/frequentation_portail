@@ -79,26 +79,56 @@ class DroitsUtilisateur implements DroitsUtilisateurInterface {
         $uid = $this->cas->getUidUser();
         $dn = 'ou=people,dc=esco-centre,dc=fr';
         $userInfos = $this->ldap->search($dn, "(uid={$uid})", self::ATTR_A_RECUP_USER);
-        $groupsAdminCollege = [];
-        $filters = [];
-        $filter = '';
-
-        // Construction du tableau de la liste des groupes admin de collège a tester
-        //  et affectation à false du fait d'être admin par un de ces groupes
-        foreach ($this->config->get('departments') as $department) {
-            $groupsAdminCollege[$department] = str_replace("%DEP%", $department, self::GRP_ADMIN_COLLEGE);
-        }
 
         if ($userInfos === false) {
             throw new LdapException("Utilisateur \"{$uid}\" introuvable dans le ldap");
         }
 
-        $nbGroupes = $userInfos[0]['ismemberof']['count'];
+        $filters = array_merge(
+            $this->buildAdminGroupFilters($userInfos[0]['ismemberof']),
+            $this->buildOwnUaiFilters($userInfos[0])
+        );
+
+        // * Si utilisateur lambda : ses uai
+        // * Si admin de groupe (lycée, collège d'un département, ...), tous les établissement du groupe
+        // * sinon erreur
+        $dn_base = explode(",", $dn, 2);
+        $structuresDn = "ou=structures,{$dn_base[1]}";
+        $filter = '';
+
+        if (!empty($filters)) {
+            $filter = "(&(objectclass=ENTEtablissement)(|".implode('', $filters)."))";
+            $this->tabSiren = $this->resolveSirenFromFilter($structuresDn, $filter);
+        }
+
+        if (empty($this->tabSiren)) {
+            throw new NoEtabToDisplayException("L'utilisateur {$uid} ne peut voir aucun établissement : {$filter}");
+        }
+    }
+
+    /**
+     * Fragments de filtre LDAP pour les groupes admin (lycée/cfa/ef2s/collège d'un
+     * département) dont l'utilisateur fait partie
+     *
+     * @param array $groupesMembership La clé 'ismemberof' retournée par ldap_get_entries
+     *
+     * @return array<string>
+     */
+    private function buildAdminGroupFilters(array $groupesMembership): array {
+        $groupsAdminCollege = [];
+
+        // Construction du tableau de la liste des groupes admin de collège a tester
+        foreach ($this->config->get('departments') as $department) {
+            $groupsAdminCollege[$department] = str_replace("%DEP%", $department, self::GRP_ADMIN_COLLEGE);
+        }
+
+        $filters = [];
+        $nbGroupes = $groupesMembership['count'];
 
         // VERIFICATION SI ADMIN CENTRAL
         // parcours tous les groupes pour chercher si l'utilisateur possède des groupes admin pour l'application
         for ($i = 0; $i < $nbGroupes; $i++) {
-            $groupe = $userInfos[0]['ismemberof'][$i];
+            $groupe = $groupesMembership[$i];
 
             // Enregistre si l'utilisateur est admin dans un des cas
             switch ($groupe) {
@@ -126,48 +156,61 @@ class DroitsUtilisateur implements DroitsUtilisateurInterface {
             }
         }
 
-        // Construction de la liste des uai de l'utilisateur
-        // * Si utilisateur lambda : ses uai
-        // * Si admin de groupe (lycée, collège d'un département, ...), tous les établissement du groupe
-        // * sinon erreur
-        $dn_base = explode(",", $dn, 2);
-        $dn = "ou=structures,{$dn_base[1]}";
+        return $filters;
+    }
 
-        // Si l'utilisateur est liè a un ou des établissement, on les ajoutes
-        if (isset($userInfos[0][self::UAI])) {
-            $countUai = $userInfos[0][self::UAI]['count'];
-
-            if ($countUai === 0) {
-                throw new LdapException("Impossible de récupérer les uai liés à l'utilisateur");
-            }
-
-            for ($i = 0; $i < $countUai; $i++) {
-                $filters[] = "(entstructureuai=".$userInfos[0][self::UAI][$i].")";
-            }
+    /**
+     * Fragments de filtre LDAP pour les uai propres de l'utilisateur (cas d'un
+     * utilisateur lambda, lié directement à un ou plusieurs établissements)
+     *
+     * @param array $userInfo L'entrée ldap_get_entries de l'utilisateur ($userInfos[0])
+     *
+     * @return array<string>
+     */
+    private function buildOwnUaiFilters(array $userInfo): array {
+        if (!isset($userInfo[self::UAI])) {
+            return [];
         }
 
-        // On joue la requête avec le filtre et on ajoute tous les siren
-        if (!empty($filters)) {
-            $filter = "(&(objectclass=ENTEtablissement)(|".implode('', $filters)."))";
-            $etabs = $this->ldap->search($dn, $filter, self::ATTR_A_RECUP_STRUCT);
+        $countUai = $userInfo[self::UAI]['count'];
 
-            if ($etabs === false) {
-                throw new LdapException("Impossible de trouver le ou les établissements dans le ldap avec le filtre {$filter}");
-            }
+        if ($countUai === 0) {
+            throw new LdapException("Impossible de récupérer les uai liés à l'utilisateur");
+        }
 
-            foreach ($etabs as $key => $etab) {
-                if ($key !== "count" && $etab['entstructuresiren']['count'] > 0) {
-                    $siren = $etab['entstructuresiren'][0];
+        $filters = [];
 
-                    if (!in_array($siren, $this->tabSiren, true)) {
-                        $this->tabSiren[] = $siren;
-                    }
+        for ($i = 0; $i < $countUai; $i++) {
+            $filters[] = "(entstructureuai=".$userInfo[self::UAI][$i].")";
+        }
+
+        return $filters;
+    }
+
+    /**
+     * Joue le filtre combiné et retourne la liste des siren trouvés
+     *
+     * @return array<string>
+     */
+    private function resolveSirenFromFilter(string $dn, string $filter): array {
+        $etabs = $this->ldap->search($dn, $filter, self::ATTR_A_RECUP_STRUCT);
+
+        if ($etabs === false) {
+            throw new LdapException("Impossible de trouver le ou les établissements dans le ldap avec le filtre {$filter}");
+        }
+
+        $tabSiren = [];
+
+        foreach ($etabs as $key => $etab) {
+            if ($key !== "count" && $etab['entstructuresiren']['count'] > 0) {
+                $siren = $etab['entstructuresiren'][0];
+
+                if (!in_array($siren, $tabSiren, true)) {
+                    $tabSiren[] = $siren;
                 }
             }
         }
 
-        if (empty($this->tabSiren)) {
-            throw new NoEtabToDisplayException("L'utilisateur {$uid} ne peut voir aucun établissement : {$filter}");
-        }
+        return $tabSiren;
     }
 }
