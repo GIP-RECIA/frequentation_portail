@@ -1,6 +1,9 @@
 <?php
 
 use App\DB;
+use App\Exception\EtablissementNotFoundException;
+use App\Exception\InvalidImportDataException;
+use App\Exception\QueryPreparationException;
 
 const PARENT = "Parent";
 const ELEVE = "Elève";
@@ -36,11 +39,11 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
     }
 
     if(!is_numeric($annee)) {
-        throw new Exception("Erreur sur l'année récupérée ($annee)");
+        throw new InvalidImportDataException("Erreur sur l'année récupérée ($annee)");
     }
 
     if(!is_numeric($mois)) {
-        throw new Exception("Erreur sur le mois récupéré ($mois)");
+        throw new InvalidImportDataException("Erreur sur le mois récupéré ($mois)");
     }
 
     $arrMois = ['mois' => intval($mois), 'annee' => intval($annee)];
@@ -72,8 +75,11 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
     $etabsToInsert = [];
 
     // Première boucle pour gérer les informations des établissements
-    foreach ($etabs1 as $etab) {
-        $etab = current($etab->attributes());
+    foreach ($etabs1 as $etabXml) {
+        $etab = [];
+        foreach ($etabXml->attributes() as $k => $v) {
+            $etab[$k] = (string) $v;
+        }
 
         // Si ce type n'existe pas, on le créé
         if (!array_key_exists($etab['type'], $reverseArrTypes)) {
@@ -91,7 +97,10 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
 
     // seconde boucle qui permet d'ajouter les stats du nombre de comptes pendant le mois aux établissements
     foreach ($etabs2 as $etab) {
-        $etabAttr = current($etab->attributes());
+        $etabAttr = [];
+        foreach ($etab->attributes() as $k => $v) {
+            $etabAttr[$k] = (string) $v;
+        }
 
         if (!array_key_exists($etabAttr['siren'], $arrEtabs)) {
             vlog("WARNING : Établissement ignoré car absent du fichier liste_etablissements.xml : {$etab['siren']} - {$etab['name']}");
@@ -130,7 +139,7 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
                 $etab = array_merge($etabFromArr, $row);
     
                 if($etab['id'] === null) {
-                    throw new Exception("Erreur impossible de récupérer l'établissement ayant le siren {$etab['siren']}");
+                    throw new EtablissementNotFoundException("Erreur impossible de récupérer l'établissement ayant le siren {$etab['siren']}");
                 }
 
                 $arrEtabs[$key] = $etab;
@@ -171,7 +180,7 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
             $arrEtabs[$siren]['id'] = $pdo->lastInsertId();
 
             if($arrEtabs[$siren]['id'] === null) {
-                throw new Exception("Erreur impossible de récupérer l'établissement ayant le siren {$etab['siren']}");
+                throw new EtablissementNotFoundException("Erreur impossible de récupérer l'établissement ayant le siren {$etab['siren']}");
             }
         }
     }
@@ -198,7 +207,7 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
     $reqInsertService = $pdo->prepare($sql);
 
     if ($reqInsertService === false) {
-        throw new Exception("Erreur lors de la préparation de la requête sur le service");
+        throw new QueryPreparationException("Erreur lors de la préparation de la requête sur le service");
     }
 
     $sql = "INSERT INTO stats_etabs (
@@ -235,7 +244,7 @@ function importDataEtabs(string $folder, bool $verbose, ?string $env): void {
     $reqInsertEtab = $pdo->prepare($sql);
 
     if ($reqInsertEtab === false) {
-        throw new Exception("Erreur lors de la préparation de la requête sur l'établissement");
+        throw new QueryPreparationException("Erreur lors de la préparation de la requête sur l'établissement");
     }
 
     foreach ($arrEtabs as $etab) {

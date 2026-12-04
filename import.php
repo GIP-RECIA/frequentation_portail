@@ -1,22 +1,19 @@
 <?php
 
 use App\Config;
+use App\Exception\InvalidImportPathException;
 
 require 'vendor/autoload.php';
 require 'include/import-functions.php';
 
-function main(array $argv): void {
+function main(): void {
     try {
         $config = Config::getInstance();
-        
-        if (!isset($argv)) {
-            throw new Exception("Aucun argument spécifié");
-        }
-        
+
         $options = getopt('d:c:v');
         
-        $date = isset($options['d']) ? $options['d'] : null;
-        $chemin = isset($options['c']) ? $options['c'] : $config->get('importDir');
+        $date = $options['d'] ?? null;
+        $chemin = $options['c'] ?? $config->get('importDir');
         $verbose = isset($options['v']);
         $yesterday = isset($options['y']);
         $folder = date('Y/m');
@@ -30,12 +27,12 @@ function main(array $argv): void {
         
         if ($chemin !== null) {
             if (!is_dir($chemin)) {
-                throw new Exception("Le chemin précisé n'existe pas");
+                throw new InvalidImportPathException("Le chemin précisé n'existe pas");
             }
         
             $path = is_dir($chemin) ? $chemin : $path;
         
-            if (substr($path, -1) != '/') {
+            if (!str_ends_with($path, '/')) {
                 $path .= '/';
             }
         }
@@ -45,7 +42,7 @@ function main(array $argv): void {
         }
         
         if(!is_dir($path . $folder)) {
-            throw new Exception("Le dossier n'existe pas {$path}{$folder}");
+            throw new InvalidImportPathException("Le dossier n'existe pas {$path}{$folder}");
         }
         
         vlog("Démarrage de l'import");
@@ -59,4 +56,4 @@ function main(array $argv): void {
     }
 }
 
-main($argv);
+main();
