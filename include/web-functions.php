@@ -126,28 +126,21 @@ function getEtablissementIdBySiren(int $mois, string $siren): int {
 }
 
 /**
- * Récupère les statistiques des différents services d'une établissement ou des différents établissement
+ * Construit les clauses WHERE (alias résolus) et les arguments nommés utilisés par getStats
  *
  * @param DroitsUtilisateurInterface $droitsUtilisateur Les droits utilisateur
  * @param int               $etabId            L'identifiant de l'établissement sélectionné ou -1
- * @param bool              $serviceView       Un booléen pour savoir si l'on attends la vue service ou l'autre
  * @param int               $mois              L'identifiant du mois sur lequel on souhaite filtrer
  * @param EtabFilters       $etabFilters       Les filtres sur lesquels on souhaite filtrer
+ * @param bool              $serviceView       Un booléen pour savoir si l'on attends la vue service ou l'autre
  *
- * @return array Le tableau des résultats
+ * @return array{0: string, 1: string, 2: array} where1 (alias e ou etab selon serviceView), where2 (toujours alias etab), et les arguments nommés
  */
-function getStats(
-        DroitsUtilisateurInterface $droitsUtilisateur, int $etabId, bool $serviceView, int $mois,
-        EtabFilters $etabFilters): array {
-    $pdo = DB::getPdo();
+function buildStatsWhereClauses(
+        DroitsUtilisateurInterface $droitsUtilisateur, int $etabId, int $mois,
+        EtabFilters $etabFilters, bool $serviceView): array {
     $aliasPlaceholder = '%alias%';
     $where = ["id_mois = :id_mois"];
-    $statsServices = [];
-    $statsEtabs = [];
-    $join = "";
-    $from = "";
-    $select2 = "";
-    $groupBy2 = "";
     $args = ['id_mois' => $mois];
 
     if ($etabId !== -1) {
@@ -163,11 +156,35 @@ function getStats(
     $where[] = $res[0];
     $args = array_merge($args, $res[1]);
 
-    $where = implode(' AND ', $where);
+    $where = " WHERE " . implode(' AND ', $where);
+    $alias = $serviceView ? "etab" : "e";
 
-    if ($where !== '') {
-        $where = " WHERE {$where}";
-    }
+    return [str_replace($aliasPlaceholder, $alias, $where), str_replace($aliasPlaceholder, "etab", $where), $args];
+}
+
+/**
+ * Récupère les statistiques des différents services d'une établissement ou des différents établissement
+ *
+ * @param DroitsUtilisateurInterface $droitsUtilisateur Les droits utilisateur
+ * @param int               $etabId            L'identifiant de l'établissement sélectionné ou -1
+ * @param bool              $serviceView       Un booléen pour savoir si l'on attends la vue service ou l'autre
+ * @param int               $mois              L'identifiant du mois sur lequel on souhaite filtrer
+ * @param EtabFilters       $etabFilters       Les filtres sur lesquels on souhaite filtrer
+ *
+ * @return array Le tableau des résultats
+ */
+function getStats(
+        DroitsUtilisateurInterface $droitsUtilisateur, int $etabId, bool $serviceView, int $mois,
+        EtabFilters $etabFilters): array {
+    $pdo = DB::getPdo();
+    $statsServices = [];
+    $statsEtabs = [];
+    $join = "";
+    $from = "";
+    $select2 = "";
+    $groupBy2 = "";
+
+    [$where1, $where2, $args] = buildStatsWhereClauses($droitsUtilisateur, $etabId, $mois, $etabFilters, $serviceView);
 
     if ($serviceView) {
         $select1 = "'' as uai,";
@@ -175,18 +192,13 @@ function getStats(
         $join =
             "INNER JOIN services as e ON e.id = s.id_service
             INNER JOIN etablissements as etab ON etab.id = s.id_etablissement";
-        $alias = "etab";
     } else {
         $select1 = "e.uai as uai,";
         $from = "FROM stats_etabs as s";
         $join = "INNER JOIN etablissements as e ON e.id = s.id_etablissement";
-        $alias = "e";
         $select2 = "s.id_etablissement as id,";
         $groupBy2 = "GROUP BY id_etablissement";
     }
-
-    $where1 = str_replace($aliasPlaceholder, $alias, $where);
-    $where2 = str_replace($aliasPlaceholder, "etab", $where);
 
     $sql =
         "SELECT
