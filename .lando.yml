@@ -54,9 +54,7 @@ services:
   node:
     type: node:20
     build:
-      # npm ci : ne réécrit pas package-lock.json (lockfile v1, npm 10 le convertirait en v3).
-      # --legacy-peer-deps : uglifyjs-webpack-plugin (inutilisé) exige webpack 4, le projet est en webpack 5.
-      - npm ci --legacy-peer-deps
+      - npm ci
       - npm run build-dev
 
 networks:
