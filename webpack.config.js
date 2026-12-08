@@ -1,5 +1,4 @@
 const webpack = require("webpack");
-const { CleanWebpackPlugin } = require('clean-webpack-plugin');
 const MiniCssExtractPlugin = require("mini-css-extract-plugin");
 const TerserPlugin = require("terser-webpack-plugin");
 const CssMinimizerPlugin = require("css-minimizer-webpack-plugin");
@@ -13,7 +12,8 @@ let config = {
     },
     output: {
         filename: "index.js",
-        path: path.resolve(__dirname, "./assets")
+        path: path.resolve(__dirname, "./assets"),
+        clean: true
     },
     module: {
         rules: [
@@ -30,7 +30,6 @@ let config = {
       ],
     },
     plugins: [
-        new CleanWebpackPlugin(),
         new webpack.ProvidePlugin({
            $: "jquery",
            jQuery: "jquery"
