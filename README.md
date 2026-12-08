@@ -5,8 +5,8 @@
 Le portail nécessite les prérequis techniques suivants : 
 * OS : Linux (Debian ou Centos, de préférences)
 * Apache ou Nginx
-* PHP 7.2
-* Mysql / MariaDB 5.x
+* PHP 8.5
+* MySQL 5.7+ / MariaDB 10.3+
 * RAM 2 Gb min.
 
 ## Étapes d’installation
@@ -62,6 +62,8 @@ Extensions nécessaires :
 * Xml
 * MBstring
 * ldap
+
+> Sur PHP 8.5, l'extension `ldap` n'est pas toujours fournie par défaut (ex : image Lando) : il faut alors installer `libldap2-dev` puis `docker-php-ext-configure ldap && docker-php-ext-install ldap`, ou l'équivalent pour le gestionnaire de paquets utilisé.
 
 ### MariaDB
 
